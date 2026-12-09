@@ -21,7 +21,7 @@ The planning workbook defines five epics, 18 features, 74 tasks, 87 story points
 
 No build tools or package installation are required. Open index.html in a modern browser.
 
-The repository is also configured for GitHub Pages. After the root index.html is committed and Pages finishes deploying, the site should be available at:
+The repository is also configured for GitHub Pages. The site is available at:
 
 <https://khadija-aarty.github.io/Green_Basket/>
 
@@ -36,6 +36,6 @@ The repository is also configured for GitHub Pages. After the root index.html is
 
 ## Prototype limitations
 
-This is a frontend demonstration, not a production marketplace. Data is held in page memory and resets on refresh. OTP is displayed as a demo value; authentication, persistence, document storage, payment processing, notifications, and courier updates are not connected to production services. Do not enter real passwords, identity documents, or payment details.
+This is a frontend demonstration, not a production marketplace. Buyer and seller demo accounts are saved in localStorage in the current browser, so they persist on that browser but do not sync across devices. Other marketplace data resets on refresh. OTP is displayed as a demo value; there is no production server-side authentication, document storage, payment processing, notifications, or courier integration. Do not enter real passwords, identity documents, or payment details.
 
 Detailed budget figures remain in the team's planning workbook and are not duplicated in this public repository.
