@@ -303,7 +303,35 @@ const db = {
   complaints: []
 };
 
+const DB_STORAGE_KEY = "greenbasket-db-v1";
+function restoreAccounts() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DB_STORAGE_KEY) || "null");
+    if (!saved) return;
+    if (Array.isArray(saved.buyers)) db.buyers = saved.buyers;
+    if (Array.isArray(saved.sellers)) db.sellers = saved.sellers;
+  } catch (error) {
+    console.warn("Could not restore saved accounts.", error);
+  }
+}
+function saveAccounts() {
+  try {
+    localStorage.setItem(DB_STORAGE_KEY, JSON.stringify({ buyers: db.buyers, sellers: db.sellers }));
+  } catch (error) {
+    console.warn("Could not save accounts.", error);
+  }
+}
+function normalizePhone(value) {
+  let digits = String(value || "").replace(/[^0-9]/g, "");
+  if (digits.startsWith("00880")) digits = digits.slice(2);
+  if (digits.startsWith("880")) return "+" + digits;
+  if (digits.startsWith("0") && digits.length === 11) return "+88" + digits;
+  if (digits.startsWith("1") && digits.length === 10) return "+880" + digits;
+  return digits ? "+" + digits : "";
+}
+restoreAccounts();
 
+let demoRegOtp = null;
 
 // =========================================================================
 // UTILITIES
@@ -420,16 +448,22 @@ function loginWithPassword() {
   const role = document.getElementById("loginRole").value;
   const phone = document.getElementById("loginPhone").value.trim();
   const pass = document.getElementById("loginPass").value;
+  const normalizedPhone = normalizePhone(phone);
   const list = role === "buyer" ? db.buyers : db.sellers;
-  const DB_STORAGE_KEY = "greenbasket-db-v1"; function restoreAccounts(){try{const saved=JSON.parse(localStorage.getItem(DB_STORAGE_KEY)||"null");if(saved){if(Array.isArray(saved.buyers))db.buyers=saved.buyers;if(Array.isArray(saved.sellers))db.sellers=saved.sellers;}}catch(error){console.warn("Could not restore accounts.",error);}} function saveAccounts(){try{localStorage.setItem(DB_STORAGE_KEY,JSON.stringify({buyers:db.buyers,sellers:db.sellers}));}catch(error){console.warn("Could not save accounts.",error);}} restoreAccounts(); function normalizePhone(value){let digits=String(value||"").replace(/[^0-9]/g,"");if(digits.startsWith("00880"))digits=digits.slice(2);if(digits.startsWith("880"))return "+"+digits;if(digits.startsWith("0")&&digits.length===11)return "+88"+digits;if(digits.startsWith("1")&&digits.length===10)return "+880"+digits;return digits?"+"+digits:"";} let demoRegOtp = null;
-
-  const normalizedPhone = normalizePhone(phone); const user = list.find(u => normalizePhone(u.phone) === normalizedPhone);
+  const user = list.find(u => normalizePhone(u.phone) === normalizedPhone);
+  if (!user) {
+    const otherList = role === "buyer" ? db.sellers : db.buyers;
+    const otherRole = role === "buyer" ? "seller" : "buyer";
+    if (otherList.some(u => normalizePhone(u.phone) === normalizedPhone)) {
+      return showToast("❌ This number is registered as a " + otherRole + ". Select " + otherRole + " to sign in.");
+    }
+    return showToast("❌ No " + role + " account found for " + phone + ".");
+  }
   if (user.pass !== pass) return showToast("❌ Incorrect password.");
   if (user.suspended) return showToast("🚫 Account suspended by Admin.");
-
   db.session = { role, id: user.id, name: user.name, phone: user.phone };
   renderApp();
-  showToast(`Welcome, ${user.name}!`);
+  showToast("Welcome, " + user.name + "!");
 }
 
 function renderRegisterTab() {
@@ -487,7 +521,7 @@ function verifyRegOTP() {
 
   if (role === "buyer") {
     const nb = { id: "b" + (db.buyers.length + 1), name, phone, pass, zone, suspended: false };
-    if (!user) { const otherList = role === "buyer" ? db.sellers : db.buyers; const otherRole = role === "buyer" ? "seller" : "buyer"; if (otherList.some(u => normalizePhone(u.phone) === normalizedPhone)) return showToast("❌ This number is registered as a " + otherRole + ". Select " + otherRole + " to sign in."); return showToast("❌ No " + role + " account found for " + phone + "."); }
+    db.buyers.push(nb);
     db.session = { role: "buyer", id: nb.id, name: nb.name, phone };
     db.buyerTab = "browse";
   } else {
@@ -497,13 +531,14 @@ function verifyRegOTP() {
       gardenPhotos: [], organic: true, pesticideUse: "Not specified yet", allowSelfPickup: true,
       description: "Newly registered household gardener.", rating: 0, reviewCount: 0, suspended: false
     };
-    db.buyers.push(nb); saveAccounts();
+    db.sellers.push(ns);
     db.session = { role: "seller", id: ns.id, name: ns.name, phone };
     db.sellerTab = "verification";
   }
+  saveAccounts();
   demoRegOtp = null;
   renderApp();
-  showToast(`🎉 Account created & signed in as ${role.toUpperCase()}!`);
+  showToast("🎉 Account created & signed in as " + role.toUpperCase() + "!");
 }
 
 function renderAdminLoginTab() {
